@@ -44,7 +44,7 @@ not extract location data.
 
 Family Archive ships with [Beamfall Core](https://github.com/beamfall/core), the self-hosted media
 server: when you run Core, family archives are already available. Core is free and open source
-under AGPL-3.0, needs no account, and has no telemetry.
+under AGPL-3.0-only, needs no account, and has no telemetry.
 
 The plugin is built on the [Beamfall plugin SDK](https://github.com/beamfall/plugin-sdk). It
 provides two pieces:
