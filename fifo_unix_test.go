@@ -1,6 +1,6 @@
 //go:build unix
 
-package familyarchive
+package archive
 
 import (
 	"path/filepath"

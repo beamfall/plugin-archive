@@ -1,4 +1,4 @@
-package familyarchive
+package archive
 
 import (
 	"slices"
@@ -10,7 +10,7 @@ import (
 // wantBundleVersion is the release semver this head carries: the release step
 // tags the head `v`+wantBundleVersion, so a bundle Version left behind by a
 // tag bump fails here instead of shipping a stale identity.
-const wantBundleVersion = "0.1.4"
+const wantBundleVersion = "0.2.0"
 
 // CORE-2364: the scanner uses this declaration for both admission and
 // retirement of previously catalogued images (CORE-2361).
@@ -43,12 +43,12 @@ func TestBundleCompatibleWithPinnedSDK(t *testing.T) {
 }
 
 // TestBundleDisplayName pins the name hosts show for this plugin and the ID
-// they key on: the label is "Archive" while the ID stays familyarchive, so a
-// rename of one never moves the other.
+// they key on: the label is "Archive" and the ID is "archive" (renamed from the
+// legacy "familyarchive" ID in v0.2.0).
 func TestBundleDisplayName(t *testing.T) {
 	b := Bundle()
-	if b.ID != "familyarchive" {
-		t.Fatalf("Bundle().ID = %q, want %q", b.ID, "familyarchive")
+	if b.ID != "archive" {
+		t.Fatalf("Bundle().ID = %q, want %q", b.ID, "archive")
 	}
 	for locale, want := range map[string]string{"en": "Archive", "fr": "Archives"} {
 		if got := b.DisplayName[locale]; got != want {

@@ -1,4 +1,4 @@
-module github.com/beamfall/plugin-familyarchive
+module github.com/beamfall/plugin-archive
 
 go 1.27.4
 

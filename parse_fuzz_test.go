@@ -1,4 +1,4 @@
-package familyarchive
+package archive
 
 import (
 	"encoding/json"

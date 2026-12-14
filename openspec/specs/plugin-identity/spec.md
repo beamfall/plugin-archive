@@ -10,7 +10,7 @@ and the plugin ID hosts key on.
 ### Requirement: Display name
 
 The bundle SHALL declare the display name "Archive" for `en` and "Archives" for `fr`, and SHALL
-keep the plugin ID `familyarchive`.
+use the plugin ID `archive` (renamed from the legacy `familyarchive` ID in `v0.2.0`).
 
 #### Scenario: A host lists library types
 
@@ -22,9 +22,9 @@ keep the plugin ID `familyarchive`.
 - **WHEN** a host reads the bundle's display name for the `fr` locale
 - **THEN** it receives "Archives"
 
-#### Scenario: Existing libraries keep resolving
+#### Scenario: Hosts resolve the renamed plugin
 
-- **WHEN** a host looks the bundle up by the ID `familyarchive`
+- **WHEN** a host looks the bundle up by the ID `archive`
 - **THEN** it finds this bundle
 
 ### Requirement: Media labels

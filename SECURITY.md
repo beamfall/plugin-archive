@@ -5,7 +5,7 @@
 Email **security@beamfall.com** with a description, affected component and version or commit, and
 reproduction steps or a proof of concept. Email is the primary route.
 
-GitHub's private **[Report a vulnerability](https://github.com/beamfall/plugin-familyarchive/security/advisories/new)**
+GitHub's private **[Report a vulnerability](https://github.com/beamfall/plugin-archive/security/advisories/new)**
 form is also available. Do not open a public issue or discussion for a
 suspected vulnerability.
 

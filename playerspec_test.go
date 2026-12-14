@@ -1,11 +1,11 @@
-package familyarchive_test
+package archive_test
 
 import (
 	"encoding/json"
 	"reflect"
 	"testing"
 
-	familyarchive "github.com/beamfall/plugin-familyarchive"
+	"github.com/beamfall/plugin-archive"
 	sdk "github.com/beamfall/plugin-sdk"
 )
 
@@ -13,7 +13,7 @@ import (
 // (ADR-0246) and requires them to validate with no diagnostics at all,
 // warnings included, against the bundle's own kinds, classes and actions.
 func TestBundlePlayerSpecs(t *testing.T) {
-	b := familyarchive.Bundle()
+	b := archive.Bundle()
 	ctx := sdk.PlayerSpecContext{MediaClasses: b.MediaClasses}
 	for _, kind := range b.EntityKinds {
 		ctx.EntityKinds = append(ctx.EntityKinds, kind.Name)

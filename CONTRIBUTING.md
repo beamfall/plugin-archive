@@ -1,6 +1,6 @@
-# Contributing to Beamfall Family Archive
+# Contributing to Beamfall Archive
 
-Thank you for your interest in improving Beamfall Family Archive.
+Thank you for your interest in improving Beamfall Archive.
 
 External contributions are accepted only from contributors with a signed Beamfall Contributor
 License Agreement on file. Before you open a pull request or send a patch:

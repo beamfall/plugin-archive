@@ -1,6 +1,6 @@
-// Package familyarchive is the Family Archive filename/tag parser hook. It
-// implements the scan-facing parser seams via the plugin SDK (github.com/
-// beamfall/plugin-sdk) plus the standard library.
+// Package archive is the Archive filename/tag parser hook (formerly
+// familyarchive / Family Archive). It implements the scan-facing parser seams
+// via the plugin SDK (github.com/beamfall/plugin-sdk) plus the standard library.
 //
 // Sidecar JSON is optional and lives beside media as the same base name with a
 // .json extension. The supported object fields are title, summary,
@@ -16,7 +16,7 @@
 // type on one field only drops that field, not the whole sidecar. GPS,
 // face-recognition, and other biometric/location PII are intentionally never
 // extracted from sidecars or tags.
-package familyarchive
+package archive
 
 import (
 	"encoding/json"
@@ -33,13 +33,14 @@ import (
 )
 
 // PluginID and classHomeVideo are the two identifiers this plugin hands to
-// core: PluginID must match Bundle().ID (core's name-keyed plugin routing),
-// and classHomeVideo must match the MediaClassLabels key in bundle.go (the
-// UI's class label lookup). Sharing one const block, pinned together by
-// TestPluginIDMatchesBundleID and TestClassHomeVideoMatchesBundleLabel in
-// parse_test.go, means a rename of either can't silently break its pairing.
+// core: PluginID must match Bundle().ID (core's name-keyed plugin routing;
+// renamed from legacy "familyarchive" in v0.2.0), and classHomeVideo must match
+// the MediaClassLabels key in bundle.go (the UI's class label lookup). Sharing
+// one const block, pinned together by TestPluginIDMatchesBundleID and
+// TestClassHomeVideoMatchesBundleLabel in parse_test.go, means a rename of
+// either can't silently break its pairing.
 const (
-	PluginID        = "familyarchive"
+	PluginID        = "archive"
 	classHomeVideo  = "home-video"
 	maxSidecarBytes = 1 << 20
 )
@@ -58,7 +59,7 @@ type sidecarMetadata struct {
 	CameraModel string `json:"cameraModel"`
 }
 
-// Parse derives a Family Archive Media title and class from a sibling sidecar,
+// Parse derives an Archive Media title and class from a sibling sidecar,
 // then from local path context. Capture year is filled when a local date parses.
 func (p *Parser) Parse(path string, probe sdk.ParseProbe) (sdk.ParsedMedia, bool) {
 	sidecar := readSidecar(path)
@@ -156,7 +157,7 @@ func readSidecar(path string) sidecarMetadata {
 	// and bare "make"/"model" are common third-party schema keys (Google/Apple
 	// Photos exports, generic camera dumps) unrelated to this plugin's fields,
 	// and silently adopting them would absorb unrelated sidecar content into
-	// searchable Media fields. Only Family-Archive-shaped keys are accepted.
+	// searchable Media fields. Only Archive-shaped keys are accepted.
 	// GPS coordinates and face-recognition metadata are intentionally never
 	// extracted from the sidecar, in any key shape.
 	//

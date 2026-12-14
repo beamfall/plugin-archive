@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Mutation proofs for the Family Archive test-depth gate."""
+"""Mutation proofs for the Archive test-depth gate."""
 
 import re
 import tempfile

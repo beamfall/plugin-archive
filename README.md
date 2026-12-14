@@ -2,14 +2,16 @@
   <img src=".github/brand/beamfall-logo.png" alt="Beamfall" width="96" height="96">
 </p>
 
-# Beamfall Family Archive
+# Beamfall Archive
 
-Family Archive is the
+Archive (formerly **Family Archive**, plugin ID `familyarchive` prior to `v0.2.0`) is the
 [Beamfall](https://github.com/beamfall/core) plugin for household home videos and personal
 archive footage. It turns a folder of clips into a library you can browse by event, trip, person,
 and place, with titles and capture dates read from the files you already have.
 
-In Beamfall it appears as the library type **Archive**.
+In Beamfall it appears under the plugin ID **`archive`** and display name **Archive**. Existing
+installations upgrading from `plugin-familyarchive` (`familyarchive`) move to `plugin-archive`
+(`archive`) starting in `v0.2.0`.
 
 The plugin reads local files only. It makes no network calls, runs no face recognition and does
 not extract location data.
@@ -42,8 +44,8 @@ not extract location data.
 
 ## How it fits into Beamfall
 
-Family Archive ships with [Beamfall Core](https://github.com/beamfall/core), the self-hosted media
-server: when you run Core, family archives are already available. Core is free and open source
+Archive ships with [Beamfall Core](https://github.com/beamfall/core), the self-hosted media
+server: when you run Core, personal archives are already available. Core is free and open source
 under AGPL-3.0, needs no account, and has no telemetry.
 
 The plugin is built on the [Beamfall plugin SDK](https://github.com/beamfall/plugin-sdk). It
@@ -82,5 +84,5 @@ Please report vulnerabilities privately. [SECURITY.md](SECURITY.md) explains how
 
 ## License
 
-Family Archive is licensed under the GNU Affero General Public License, version 3. See
+Archive is licensed under the GNU Affero General Public License, version 3. See
 [LICENSE](LICENSE).

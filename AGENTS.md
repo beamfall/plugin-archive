@@ -1,4 +1,4 @@
-# AGENTS.md — Beamfall Family Archive
+# AGENTS.md — Beamfall Archive
 
 Home-video plugin for [Beamfall Core](https://github.com/beamfall/core): organizes household clips and archive footage by event, trip and person.
 

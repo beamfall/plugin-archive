@@ -1,4 +1,4 @@
-package familyarchive_test
+package archive_test
 
 import (
 	"os"
@@ -10,14 +10,14 @@ import (
 	sdk "github.com/beamfall/plugin-sdk"
 	"github.com/beamfall/plugin-sdk/sdktest"
 
-	familyarchive "github.com/beamfall/plugin-familyarchive"
+	"github.com/beamfall/plugin-archive"
 )
 
-// TestParseConformance pins the Family Archive filename/tag parser against the
+// TestParseConformance pins the Archive filename/tag parser against the
 // SDK scan contract. A change that shifts any
 // of these guesses reds CI before it ships.
 func TestParseConformance(t *testing.T) {
-	sdktest.RunConformance(t, familyarchive.New(), []sdktest.ParseVector{
+	sdktest.RunConformance(t, archive.New(), []sdktest.ParseVector{
 		{
 			// Title is derived from the parent directory; year from creation_time tag.
 			Name: "dir context + creation_time tag",
@@ -98,11 +98,11 @@ func TestParseConformance(t *testing.T) {
 
 // TestBundleConformance pins the declarative bundle + locale invariants.
 func TestBundleConformance(t *testing.T) {
-	sdktest.RunBundleConformance(t, familyarchive.Bundle())
+	sdktest.RunBundleConformance(t, archive.Bundle())
 }
 
 func TestEntityKindVocabulary(t *testing.T) {
-	sdktest.RequireEntityKindVocab(t, familyarchive.Bundle(), []sdktest.KindVocab{
+	sdktest.RequireEntityKindVocab(t, archive.Bundle(), []sdktest.KindVocab{
 		{Name: "event", Archetype: "container"},
 		{Name: "person", Archetype: "person"},
 		{Name: "place", Archetype: "category"},
@@ -124,7 +124,7 @@ type mediaFieldVector struct {
 // TestParseMediaFieldsConformance pins ParseMediaFields — camera-make/model
 // from probe tags and source-folder from the path, absent any sidecar file.
 func TestParseMediaFieldsConformance(t *testing.T) {
-	p := familyarchive.New()
+	p := archive.New()
 	vectors := []mediaFieldVector{
 		{
 			Name: "camera tags present: make and model fields, plus source-folder",
@@ -185,7 +185,7 @@ func TestParseMediaFieldsConformance(t *testing.T) {
 // keep its calendar date (Dec 31, not shifted to Jan 1) since it is stored
 // date-only at noon UTC rather than parsed as a UTC instant.
 func TestParseTypedMediaFieldsConformance(t *testing.T) {
-	p := familyarchive.New()
+	p := archive.New()
 
 	t.Run("no tags, no sidecar: nil", func(t *testing.T) {
 		got := p.ParseTypedMediaFields("clip.mp4", sdk.ParseProbe{})
@@ -245,7 +245,7 @@ func TestParserUsesFirstValidSidecarCaptureDate(t *testing.T) {
 			}
 			path := filepath.Join(dir, "clip.mp4")
 			probe := sdk.ParseProbe{Tags: map[string]string{"creation_time": "2024-01-02"}}
-			parser := familyarchive.New()
+			parser := archive.New()
 			if got, ok := parser.Parse(path, probe); !ok || got.Year != tc.year {
 				t.Errorf("Parse() year = %d, %t; want %d", got.Year, ok, tc.year)
 			}
@@ -258,7 +258,7 @@ func TestParserUsesFirstValidSidecarCaptureDate(t *testing.T) {
 }
 
 func TestParseTypedMediaFieldsMTimeFallback(t *testing.T) {
-	p := familyarchive.New()
+	p := archive.New()
 	dir := t.TempDir()
 	mtime := time.Date(2024, 2, 3, 4, 5, 6, 0, time.UTC)
 
@@ -331,7 +331,7 @@ func TestSidecarPresent(t *testing.T) {
 		t.Fatalf("write media fixture: %v", err)
 	}
 
-	p := familyarchive.New()
+	p := archive.New()
 
 	t.Run("Parse: sidecar title wins over dir-derived title", func(t *testing.T) {
 		got, ok := p.Parse(mediaPath, sdk.ParseProbe{})
@@ -404,7 +404,7 @@ func TestSidecarMixedTypeFieldDropsOnlyThatField(t *testing.T) {
 		t.Fatalf("write media fixture: %v", err)
 	}
 
-	p := familyarchive.New()
+	p := archive.New()
 	got, ok := p.Parse(mediaPath, sdk.ParseProbe{})
 	if !ok {
 		t.Fatalf("Parse(...) ok = false, want true")

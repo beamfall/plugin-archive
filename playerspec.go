@@ -1,4 +1,4 @@
-package familyarchive
+package archive
 
 import sdk "github.com/beamfall/plugin-sdk"
 

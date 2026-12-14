@@ -1,17 +1,17 @@
-// Package familyarchive is the first-party Family Archive Domain Plugin:
-// household home videos and personal archive Media organized by
-// Event, Person, Place, and Trip Entity Kinds. The bundle is purely
-// declarative, adds no schema or query strings, and performs no network
+// Package archive is the first-party Archive Domain Plugin (formerly
+// familyarchive / Family Archive): household home videos and personal archive
+// Media organized by Event, Person, Place, and Trip Entity Kinds. The bundle is
+// purely declarative, adds no schema or query strings, and performs no network
 // scraping by default.
-package familyarchive
+package archive
 
 import sdk "github.com/beamfall/plugin-sdk"
 
-// Bundle returns the Family Archive plugin's declarative contribution.
+// Bundle returns the Archive plugin's declarative contribution.
 func Bundle() sdk.Bundle {
 	return sdk.Bundle{
 		ID:                   PluginID,
-		Version:              "0.1.4",
+		Version:              "0.2.0",
 		SDKFloor:             "0.7.1",
 		SDKCeiling:           "0.7.1",
 		PlayerSpecs:          playerSpecs(),

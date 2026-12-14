@@ -100,7 +100,7 @@ def coverage_errors(
 
 def measure_coverage(packages: set[str]) -> dict[str, float]:
     measured: dict[str, float] = {}
-    with tempfile.TemporaryDirectory(prefix="familyarchive-coverage-") as tmp:
+    with tempfile.TemporaryDirectory(prefix="archive-coverage-") as tmp:
         for index, package in enumerate(sorted(packages)):
             profile = Path(tmp) / f"coverage-{index}.out"
             test = run(
@@ -268,7 +268,7 @@ def sdk_override_errors(job: str, label: str) -> list[str]:
         step = use[0]
         if scalar_values(step, 8, "if") != [SDK_OVERRIDE_IF]:
             errors.append(f"{label} SDK override use condition changed")
-        if scalar_values(step, 8, "working-directory") != ["beamfall-plugin-familyarchive"]:
+        if scalar_values(step, 8, "working-directory") != ["beamfall-plugin-archive"]:
             errors.append(f"{label} SDK override working directory changed")
         if step_commands(step) != [SDK_OVERRIDE_COMMAND]:
             errors.append(f"{label} SDK override command changed or is inactive")
