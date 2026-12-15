@@ -10,7 +10,7 @@ import (
 // wantBundleVersion is the release semver this head carries: the release step
 // tags the head `v`+wantBundleVersion, so a bundle Version left behind by a
 // tag bump fails here instead of shipping a stale identity.
-const wantBundleVersion = "0.2.0"
+const wantBundleVersion = "0.1.4"
 
 // CORE-2364: the scanner uses this declaration for both admission and
 // retirement of previously catalogued images (CORE-2361).
@@ -109,5 +109,11 @@ func TestBundleLibraryTypes(t *testing.T) {
 		if got := spec.Description[locale]; got != want {
 			t.Errorf("LibraryType %q Description[%q] = %q, want %q", spec.ID, locale, got, want)
 		}
+	}
+}
+
+func TestBundleSupportsPreviewClips(t *testing.T) {
+	if !Bundle().SupportsPreviewClips {
+		t.Fatal("Bundle().SupportsPreviewClips = false, want true")
 	}
 }

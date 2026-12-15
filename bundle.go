@@ -11,13 +11,14 @@ import sdk "github.com/beamfall/plugin-sdk"
 func Bundle() sdk.Bundle {
 	return sdk.Bundle{
 		ID:                   PluginID,
-		Version:              "0.2.0",
+		Version:              "0.1.4",
 		SDKFloor:             "0.7.1",
 		SDKCeiling:           "0.7.1",
 		PlayerSpecs:          playerSpecs(),
 		DisplayName:          sdk.LocaleString{"en": "Archive", "fr": "Archives"},
 		MediaLabel:           sdk.LocaleString{"en": "Video", "fr": "Vidéo"},
 		MediaClasses:         []string{"video", "image"},
+		SupportsPreviewClips: true,
 		IdentificationPolicy: sdk.IdentificationPolicyQueue,
 		Accent:               "#4B8A7A",
 		LibraryTypes: []sdk.LibraryTypeSpec{{
