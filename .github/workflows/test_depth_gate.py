@@ -253,7 +253,7 @@ def sdk_override_errors(job: str, label: str) -> list[str]:
         step = checkout[0]
         if scalar_values(step, 8, "if") != [SDK_OVERRIDE_IF]:
             errors.append(f"{label} SDK override checkout condition changed")
-        if scalar_values(step, 8, "uses") != ["actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1"]:
+        if scalar_values(step, 8, "uses") != ["actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1"]:
             errors.append(f"{label} SDK override checkout action changed")
         if nested_mapping(step, "with") != {
             "repository": "beamfall/plugin-sdk",
