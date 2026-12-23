@@ -1,9 +1,12 @@
 package archive
 
 import (
+	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	sdk "github.com/beamfall/plugin-sdk"
 	"github.com/beamfall/plugin-sdk/filetemplate"
@@ -132,33 +135,49 @@ func TestFileManagementRenameParseRenameIdempotent(t *testing.T) {
 		t.Fatalf("filetemplate.Parse: %v", err)
 	}
 
-	ctx := filetemplate.Context{
-		Title: "Picnic",
-		Ext:   "mp4",
-		MediaFields: map[string]string{
-			"capture-date": "2024-07-18",
-		},
-		Relations: map[string]filetemplate.RelationValue{
-			"contains": {Title: "Yosemite Trip"},
-		},
+	dir := t.TempDir()
+	const want = "2024/2024-07-18 - Picnic.mp4"
+	for _, name := range []string{"2024-07-18 Picnic.mp4", want} {
+		path := filepath.Join(dir, name)
+		if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(path, nil, 0o600); err != nil {
+			t.Fatal(err)
+		}
+		mtime := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
+		if err := os.Chtimes(path, mtime, mtime); err != nil {
+			t.Fatal(err)
+		}
+		parser := New()
+		parsed, ok := parser.Parse(path, sdk.ParseProbe{})
+		if !ok || parsed.Title != "Picnic" || parsed.Year != 2024 {
+			t.Errorf("Parse(%q) = %+v", name, parsed)
+		}
+		fields := make(map[string]string)
+		for _, f := range parser.ParseTypedMediaFields(path, sdk.ParseProbe{}) {
+			if f.Name == "capture-date" {
+				fields[f.Name] = f.Date.UTC().Format(time.DateOnly)
+			}
+		}
+		if got := tmpl.Render(filetemplate.Context{Title: parsed.Title, Ext: "mp4", MediaFields: fields}); got.Path != want {
+			t.Errorf("render after parsing %q = %q, want %q", name, got.Path, want)
+		}
 	}
-	first := tmpl.Render(ctx)
-	if first.Path != "2024/Yosemite Trip/2024-07-18 - Picnic.mp4" {
-		t.Fatalf("first render = %q, want %q", first.Path, "2024/Yosemite Trip/2024-07-18 - Picnic.mp4")
-	}
+}
 
-	parsed, ok := New().Parse(first.Path, sdk.ParseProbe{})
-	if !ok {
-		t.Fatalf("Parse(%q) returned ok=false", first.Path)
+func TestArchivePrefixValidationAndPriority(t *testing.T) {
+	invalid := filepath.Join(t.TempDir(), "2023-02-29 Picnic.mp4")
+	if got, ok := New().Parse(invalid, sdk.ParseProbe{}); !ok || got.Title != "2023-02-29 Picnic" || got.Year != 0 {
+		t.Errorf("invalid date changed title or supplied year: %+v", got)
 	}
-	if parsed.Title != "Picnic" {
-		t.Fatalf("Parse(%q).Title = %q, want %q", first.Path, parsed.Title, "Picnic")
+	path := "2024-02-29 - Picnic.mp4"
+	probe := sdk.ParseProbe{Tags: map[string]string{"date": "2021-01-01"}}
+	if d, ok := captureDate(path, probe, sidecarMetadata{}); !ok || d.Year() != 2021 {
+		t.Errorf("tag should win over filename: %v", d)
 	}
-
-	ctx.Title = parsed.Title
-	second := tmpl.Render(ctx)
-	if second.Path != first.Path {
-		t.Fatalf("second render = %q, want %q (date prefix must not repeat)", second.Path, first.Path)
+	if d, ok := captureDate(path, probe, sidecarMetadata{CaptureDate: "2020-01-01"}); !ok || d.Year() != 2020 {
+		t.Errorf("sidecar should win over tag and filename: %v", d)
 	}
 }
 

@@ -27,8 +27,9 @@ not extract location data.
   `Summer Vacation 2018/IMG_0042.mp4` becoming "Summer Vacation 2018", or from the file name when
   it sits at the top level. Underscores and dots become spaces.
 - The plugin reads the capture date from a sidecar file,
-  then from the video's embedded tags (including Apple QuickTime creation dates), then falls back
-  to the file's modified time. Dates without a timezone keep their calendar day, so a clip shot
+  then from the video's embedded tags (including Apple QuickTime creation dates), then from
+  a valid `YYYY-MM-DD` before the filename title. The file's modified time is the last
+  fallback. Dates without a timezone keep their calendar day, so a clip shot
   on 31 December never drifts into January.
 - Optional JSON sidecars: put `clip.json` next to `clip.mp4` to set `title`, `summary`,
   `captureDate`, `cameraMake`, and `cameraModel`. A missing, oversized, or malformed sidecar is

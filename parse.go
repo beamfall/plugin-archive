@@ -283,6 +283,18 @@ var (
 	leadingISODatePrefix = regexp.MustCompile(`^\d{4}-\d{2}-\d{2}(?:\s+-\s+|\s+)`)
 )
 
+// datedStem recognizes a calendar date only when a title follows it.
+func datedStem(path string) (string, time.Time) {
+	stem := cleanName(strings.TrimSuffix(filepath.Base(path), filepath.Ext(path)))
+	prefix := leadingISODatePrefix.FindString(stem)
+	if prefix != "" && len(prefix) < len(stem) {
+		if date, err := time.Parse(time.DateOnly, prefix[:len(time.DateOnly)]); err == nil && date.Year() > 0 {
+			return stem[len(prefix):], dateOnlyUTC(date)
+		}
+	}
+	return stem, time.Time{}
+}
+
 // titleFromPath derives a title from the file stem. A leading ISO date prefix
 // ("2024-07-18 - Picnic" or "2024-07-18 Picnic") is stripped so organizing a
 // file with a date-prefixed template and re-scanning stays idempotent. A
@@ -291,11 +303,11 @@ var (
 // lessons stays distinct.
 func titleFromPath(path string) string {
 	path = filepath.Clean(path)
-	stem := cleanName(strings.TrimSuffix(filepath.Base(path), filepath.Ext(path)))
-	if prefix := leadingISODatePrefix.FindString(stem); prefix != "" && len(prefix) < len(stem) {
+	stem, date := datedStem(path)
+	if !date.IsZero() {
 		// The template already supplied a title. Its destination folder
 		// (often a year or month) is not evidence for a new one.
-		return stem[len(prefix):]
+		return stem
 	}
 	folder := ""
 	if dir := filepath.Dir(path); dir != "." && dir != "/" {
@@ -329,7 +341,7 @@ func sourceFolder(path string) string {
 	return cleanName(filepath.Base(dir))
 }
 
-// captureDate returns the best local capture date from sidecar, tags, or mtime.
+// captureDate prefers sidecar and embedded dates, then filename, then mtime.
 func captureDate(path string, probe sdk.ParseProbe, sidecar sidecarMetadata) (time.Time, bool) {
 	if date, ok := parseCaptureDate(sidecar.CaptureDate); ok {
 		return date, true
@@ -338,6 +350,9 @@ func captureDate(path string, probe sdk.ParseProbe, sidecar sidecarMetadata) (ti
 		if date, ok := parseCaptureDate(probe.Tags[key]); ok {
 			return date, true
 		}
+	}
+	if _, date := datedStem(filepath.Clean(path)); !date.IsZero() {
+		return date, true
 	}
 	info, err := os.Stat(path)
 	if err != nil {
@@ -348,7 +363,7 @@ func captureDate(path string, probe sdk.ParseProbe, sidecar sidecarMetadata) (ti
 		return time.Time{}, false
 	}
 	// Filesystem mtime is import/copy time, not true capture time; use it only
-	// as a best-effort fallback when no valid sidecar or embedded date exists.
+	// as a best-effort fallback when no other date exists.
 	return info.ModTime().UTC(), true
 }
 
