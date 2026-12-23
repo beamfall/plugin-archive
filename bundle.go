@@ -23,12 +23,12 @@ func Bundle() sdk.Bundle {
 		Accent:               "#4B8A7A",
 		LibraryTypes: []sdk.LibraryTypeSpec{{
 			ID:          "archive",
-			DisplayName: sdk.LocaleString{"en": "Family archive", "fr": "Archives familiales"},
+			DisplayName: sdk.LocaleString{"en": "Archive", "fr": "Archives"},
 			Description: sdk.LocaleString{
-				"en": "Letters, scans and family records.",
-				"fr": "Lettres, numérisations et documents de famille.",
+				"en": "Home videos, photos, and personal media.",
+				"fr": "Vidéos familiales, photos et médias personnels.",
 			},
-			Icon:  "people",
+			Icon:  "camera",
 			Group: sdk.LibraryGroupLocal,
 			Setup: sdk.LibrarySetupSpec{
 				Kind:    sdk.LibrarySetupFolder,
@@ -53,9 +53,21 @@ func Bundle() sdk.Bundle {
 				Label: sdk.LocaleString{"en": "Camera Make", "fr": "Marque de l'appareil"}},
 			{Name: "camera-model", Type: "text",
 				Label: sdk.LocaleString{"en": "Camera Model", "fr": "Modèle de l'appareil"}},
+			{Name: "uploader", Type: "text", Filterable: true, Searchable: true,
+				Label: sdk.LocaleString{"en": "Uploader", "fr": "Auteur"}},
+			{Name: "extractor", Type: "text", Filterable: true,
+				Label: sdk.LocaleString{"en": "Source", "fr": "Source"}},
+			{Name: "webpage-url", Type: "url",
+				Label: sdk.LocaleString{"en": "Webpage URL", "fr": "URL de la page"}},
 		},
 		MediaClassLabels: map[string]sdk.LocaleString{
 			classHomeVideo: {"en": "Video", "fr": "Vidéo"},
+			classImage:     {"en": "Photo", "fr": "Photo"},
+		},
+		MediaSubtitle: []sdk.LocaleString{
+			{"en": "{source-folder}"},
+			{"en": "{uploader}"},
+			{"en": "{camera-model}"},
 		},
 		EntityKinds: []sdk.EntityKind{
 			{

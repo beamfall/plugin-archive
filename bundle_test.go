@@ -87,8 +87,8 @@ func TestBundleLibraryTypes(t *testing.T) {
 	if spec.Group != sdk.LibraryGroupLocal {
 		t.Errorf("LibraryType %q Group = %q, want %q", spec.ID, spec.Group, sdk.LibraryGroupLocal)
 	}
-	if spec.Icon != "people" {
-		t.Errorf("LibraryType %q Icon = %q, want %q", spec.ID, spec.Icon, "people")
+	if spec.Icon != "camera" {
+		t.Errorf("LibraryType %q Icon = %q, want %q", spec.ID, spec.Icon, "camera")
 	}
 	if spec.Setup.Kind != sdk.LibrarySetupFolder {
 		t.Errorf("LibraryType %q Setup.Kind = %q, want %q", spec.ID, spec.Setup.Kind, sdk.LibrarySetupFolder)
@@ -97,18 +97,42 @@ func TestBundleLibraryTypes(t *testing.T) {
 	if spec.Setup.Folders != wantFolders {
 		t.Errorf("LibraryType %q Setup.Folders = %+v, want %+v", spec.ID, spec.Setup.Folders, wantFolders)
 	}
-	for locale, want := range map[string]string{"en": "Family archive", "fr": "Archives familiales"} {
+	for locale, want := range map[string]string{"en": "Archive", "fr": "Archives"} {
 		if got := spec.DisplayName[locale]; got != want {
 			t.Errorf("LibraryType %q DisplayName[%q] = %q, want %q", spec.ID, locale, got, want)
 		}
 	}
 	for locale, want := range map[string]string{
-		"en": "Letters, scans and family records.",
-		"fr": "Lettres, numérisations et documents de famille.",
+		"en": "Home videos, photos, and personal media.",
+		"fr": "Vidéos familiales, photos et médias personnels.",
 	} {
 		if got := spec.Description[locale]; got != want {
 			t.Errorf("LibraryType %q Description[%q] = %q, want %q", spec.ID, locale, got, want)
 		}
+	}
+}
+
+func TestBundleMediaSubtitle(t *testing.T) {
+	segments := Bundle().MediaSubtitle
+	if len(segments) == 0 {
+		t.Fatal("Bundle().MediaSubtitle is empty")
+	}
+	lookup := func(fields map[string]string) func(string) (string, bool) {
+		return func(name string) (string, bool) {
+			v, ok := fields[name]
+			return v, ok
+		}
+	}
+	got := sdk.RenderMediaSubtitle(segments, "en", lookup(map[string]string{
+		"source-folder": "Summer 2024",
+		"uploader":      "Family Cam",
+		"camera-model":  "FDR-AX53",
+	}))
+	if got != "Summer 2024 · Family Cam · FDR-AX53" {
+		t.Fatalf("RenderMediaSubtitle = %q, want %q", got, "Summer 2024 · Family Cam · FDR-AX53")
+	}
+	if got := sdk.RenderMediaSubtitle(segments, "en", lookup(nil)); got != "" {
+		t.Fatalf("RenderMediaSubtitle(empty) = %q, want empty", got)
 	}
 }
 

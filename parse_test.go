@@ -135,6 +135,163 @@ func TestClassHomeVideoMatchesBundleLabel(t *testing.T) {
 	}
 }
 
+func TestClassImageMatchesBundleLabel(t *testing.T) {
+	if _, ok := Bundle().MediaClassLabels[classImage]; !ok {
+		t.Fatalf("Bundle().MediaClassLabels has no entry for classImage %q", classImage)
+	}
+}
+
+func TestParseClassifiesImages(t *testing.T) {
+	p := New()
+	for _, tc := range []struct {
+		path      string
+		wantClass string
+		wantTitle string
+	}{
+		{"Summer 2024/IMG_0001.jpg", classImage, "Summer 2024"},
+		{"Summer 2024/sunset.JPEG", classImage, "sunset"},
+		{"Scans/letter.png", classImage, "letter"},
+		{"Photos/portrait.heic", classImage, "portrait"},
+		{"Photos/panorama.webp", classImage, "panorama"},
+		{"Summer 2024/MVI_0007.mp4", classHomeVideo, "Summer 2024"},
+		{"Summer 2024/clip.mov", classHomeVideo, "clip"},
+	} {
+		got, ok := p.Parse(tc.path, sdk.ParseProbe{})
+		if !ok {
+			t.Fatalf("Parse(%q) = false, want true", tc.path)
+		}
+		if got.Class != tc.wantClass {
+			t.Errorf("Parse(%q).Class = %q, want %q", tc.path, got.Class, tc.wantClass)
+		}
+		if got.Title != tc.wantTitle {
+			t.Errorf("Parse(%q).Title = %q, want %q", tc.path, got.Title, tc.wantTitle)
+		}
+	}
+}
+
+func TestTitleAndSourceFolderCleanPath(t *testing.T) {
+	if got := titleFromPath("a/b/../c/IMG_0042.mp4"); got != "c" {
+		t.Errorf("titleFromPath traversal = %q, want %q", got, "c")
+	}
+	if got := sourceFolder("a/b/../c/IMG_0042.mp4"); got != "c" {
+		t.Errorf("sourceFolder traversal = %q, want %q", got, "c")
+	}
+	if got := sourceFolder("Family/.."); got != "" {
+		t.Errorf("sourceFolder parent collapse = %q, want empty", got)
+	}
+}
+
+func TestReadSidecarYtDlpInfoJSONAndPhotoExportExclusion(t *testing.T) {
+	t.Run("photo-export .json still excludes description", func(t *testing.T) {
+		dir := t.TempDir()
+		photoExport := `{"title":"Beach","description":"Google Photos caption should be ignored"}`
+		if err := os.WriteFile(filepath.Join(dir, "IMG_0001.json"), []byte(photoExport), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		got := readSidecar(filepath.Join(dir, "IMG_0001.jpg"))
+		if got.Title != "Beach" {
+			t.Errorf("Title = %q, want %q", got.Title, "Beach")
+		}
+		if got.Summary != "" {
+			t.Errorf("Summary = %q, want empty (photo-export description must be excluded)", got.Summary)
+		}
+	})
+
+	t.Run("yt-dlp .info.json extracts supported fields", func(t *testing.T) {
+		dir := t.TempDir()
+		infoJSON := `{
+			"title": "Mountain Hike",
+			"upload_date": "20230815",
+			"uploader": "Trail Cam",
+			"channel": "Fallback Channel",
+			"webpage_url": "https://example.com/watch?v=123",
+			"description": "4K hike through the ridge.",
+			"extractor": "youtube"
+		}`
+		mediaPath := filepath.Join(dir, "hike.mp4")
+		if err := os.WriteFile(mediaPath, []byte("video"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(dir, "hike.info.json"), []byte(infoJSON), 0o600); err != nil {
+			t.Fatal(err)
+		}
+
+		p := New()
+		parsed, ok := p.Parse(mediaPath, sdk.ParseProbe{})
+		if !ok {
+			t.Fatal("Parse() = false, want true")
+		}
+		if parsed.Title != "Mountain Hike" || parsed.Year != 2023 || parsed.Class != classHomeVideo {
+			t.Errorf("Parse() = %+v, want Title='Mountain Hike', Year=2023, Class=%q", parsed, classHomeVideo)
+		}
+
+		fields := p.ParseTypedMediaFields(mediaPath, sdk.ParseProbe{})
+		gotText := map[string]string{}
+		var gotDate time.Time
+		for _, f := range fields {
+			if f.Name == "capture-date" {
+				gotDate = f.Date
+			} else {
+				gotText[f.Name] = f.Text
+			}
+		}
+		wantDate := time.Date(2023, time.August, 15, 12, 0, 0, 0, time.UTC)
+		if !gotDate.Equal(wantDate) {
+			t.Errorf("capture-date = %v, want %v", gotDate, wantDate)
+		}
+		for k, want := range map[string]string{
+			"sidecar-title":   "Mountain Hike",
+			"sidecar-summary": "4K hike through the ridge.",
+			"uploader":        "Trail Cam",
+			"extractor":       "youtube",
+			"webpage-url":     "https://example.com/watch?v=123",
+		} {
+			if gotText[k] != want {
+				t.Errorf("field %q = %q, want %q", k, gotText[k], want)
+			}
+		}
+	})
+
+	t.Run("yt-dlp .info.json falls back to channel when uploader is empty", func(t *testing.T) {
+		dir := t.TempDir()
+		infoJSON := `{"title":"Clip","channel":"My Channel"}`
+		if err := os.WriteFile(filepath.Join(dir, "clip.info.json"), []byte(infoJSON), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		got := readSidecar(filepath.Join(dir, "clip.mp4"))
+		if got.Uploader != "My Channel" {
+			t.Errorf("Uploader = %q, want %q", got.Uploader, "My Channel")
+		}
+	})
+
+	t.Run("archive .json wins over .info.json on overlapping fields", func(t *testing.T) {
+		dir := t.TempDir()
+		if err := os.WriteFile(filepath.Join(dir, "clip.json"), []byte(`{"title":"Custom Title","summary":"Custom Summary","captureDate":"2022-01-02"}`), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(dir, "clip.info.json"), []byte(`{"title":"YT Title","description":"YT Desc","upload_date":"20230815","uploader":"YT User","extractor":"youtube"}`), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		got := readSidecar(filepath.Join(dir, "clip.mp4"))
+		if got.Title != "Custom Title" || got.Summary != "Custom Summary" || got.CaptureDate != "2022-01-02" {
+			t.Errorf("archive .json should win: got %+v", got)
+		}
+		if got.Uploader != "YT User" || got.Extractor != "youtube" {
+			t.Errorf(".info.json should fill missing fields: got %+v", got)
+		}
+	})
+
+	t.Run("malformed .info.json is ignored", func(t *testing.T) {
+		dir := t.TempDir()
+		if err := os.WriteFile(filepath.Join(dir, "clip.info.json"), []byte(`{not json`), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		if got := readSidecar(filepath.Join(dir, "clip.mp4")); got != (sidecarMetadata{}) {
+			t.Errorf("malformed .info.json = %+v, want empty", got)
+		}
+	})
+}
+
 // QuickTime writes com.apple.quicktime.creationdate with a colon-less zone
 // offset ("+0200"), which time.RFC3339 rejects. It is an explicitly supported
 // capture-date tag, so the instant must be kept like any other zoned date.
