@@ -83,12 +83,55 @@ func TestFileManagementConformance(t *testing.T) {
 	})
 }
 
+func TestFileManagementRenameParseRenameIdempotent(t *testing.T) {
+	var tmplStr string
+	for _, p := range Bundle().FileManagement.Presets {
+		if p.ID == "year-event-or-trip" {
+			tmplStr = p.Template
+			break
+		}
+	}
+	tmpl, err := filetemplate.Parse(tmplStr)
+	if err != nil {
+		t.Fatalf("filetemplate.Parse: %v", err)
+	}
+
+	ctx := filetemplate.Context{
+		Title: "Picnic",
+		Ext:   "mp4",
+		MediaFields: map[string]string{
+			"capture-date": "2024-07-18",
+		},
+		Relations: map[string]filetemplate.RelationValue{
+			"contains": {Title: "Yosemite Trip"},
+		},
+	}
+	first := tmpl.Render(ctx)
+	if first.Path != "2024/Yosemite Trip/2024-07-18 - Picnic.mp4" {
+		t.Fatalf("first render = %q, want %q", first.Path, "2024/Yosemite Trip/2024-07-18 - Picnic.mp4")
+	}
+
+	parsed, ok := New().Parse(first.Path, sdk.ParseProbe{})
+	if !ok {
+		t.Fatalf("Parse(%q) returned ok=false", first.Path)
+	}
+	if parsed.Title != "Picnic" {
+		t.Fatalf("Parse(%q).Title = %q, want %q", first.Path, parsed.Title, "Picnic")
+	}
+
+	ctx.Title = parsed.Title
+	second := tmpl.Render(ctx)
+	if second.Path != first.Path {
+		t.Fatalf("second render = %q, want %q (date prefix must not repeat)", second.Path, first.Path)
+	}
+}
+
 func TestFileManagementTagWritebackExcludesGPSAndBiometrics(t *testing.T) {
 	tw := Bundle().FileManagement.TagWriteback
 	if tw == nil {
 		t.Fatal("TagWriteback is nil")
 	}
-	forbidden := []string{"gps", "lat", "lon", "location", "face", "biometric", "person"}
+	forbidden := []string{"gps", "geo", "lat", "lon", "location", "located-media", "place", "features", "face", "biometric", "person"}
 	for _, m := range tw.FieldMappings {
 		src := strings.ToLower(m.Source)
 		for _, bad := range forbidden {

@@ -278,14 +278,23 @@ func isImagePath(path string) bool {
 // cameraStem matches default camera and phone file stems (IMG_1234, DSC01234,
 // PXL_20240101_120000, MVI_0007). They say nothing about the video, so the
 // folder name titles such a file instead.
-var cameraStem = regexp.MustCompile(`(?i)^(img|mvi|dsc|dscn|pxl|vid|mov|gopr|gx|dji|mah|clip)[ _-]?\d[\w -]*$`)
+var (
+	cameraStem           = regexp.MustCompile(`(?i)^(img|mvi|dsc|dscn|pxl|vid|mov|gopr|gx|dji|mah|clip)[ _-]?\d[\w -]*$`)
+	leadingISODatePrefix = regexp.MustCompile(`^\d{4}-\d{2}-\d{2}(?:\s+-\s+|\s+)`)
+)
 
-// titleFromPath derives a title from the file stem. A camera-default stem is
-// titled by the parent folder alone; a stem with no letters ("009") is titled
-// "<folder> - <stem>" so a course folder of numbered lessons stays distinct.
+// titleFromPath derives a title from the file stem. A leading ISO date prefix
+// ("2024-07-18 - Picnic" or "2024-07-18 Picnic") is stripped so organizing a
+// file with a date-prefixed template and re-scanning stays idempotent. A
+// camera-default stem is titled by the parent folder alone; a stem with no
+// letters ("009") is titled "<folder> - <stem>" so a course folder of numbered
+// lessons stays distinct.
 func titleFromPath(path string) string {
 	path = filepath.Clean(path)
 	stem := cleanName(strings.TrimSuffix(filepath.Base(path), filepath.Ext(path)))
+	if stripped := strings.TrimSpace(leadingISODatePrefix.ReplaceAllString(stem, "")); stripped != "" {
+		stem = stripped
+	}
 	folder := ""
 	if dir := filepath.Dir(path); dir != "." && dir != "/" {
 		folder = cleanName(filepath.Base(dir))
