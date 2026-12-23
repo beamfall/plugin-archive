@@ -58,9 +58,9 @@ type sidecarMetadata struct {
 	CaptureDate string `json:"captureDate"`
 	CameraMake  string `json:"cameraMake"`
 	CameraModel string `json:"cameraModel"`
-	Uploader    string
-	Extractor   string
-	WebpageURL  string
+	Uploader    string `json:"-"`
+	Extractor   string `json:"-"`
+	WebpageURL  string `json:"-"`
 }
 
 // Parse derives an Archive Media title and class from a sibling sidecar,
