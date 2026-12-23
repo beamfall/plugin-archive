@@ -292,8 +292,10 @@ var (
 func titleFromPath(path string) string {
 	path = filepath.Clean(path)
 	stem := cleanName(strings.TrimSuffix(filepath.Base(path), filepath.Ext(path)))
-	if stripped := strings.TrimSpace(leadingISODatePrefix.ReplaceAllString(stem, "")); stripped != "" {
-		stem = stripped
+	if prefix := leadingISODatePrefix.FindString(stem); prefix != "" && len(prefix) < len(stem) {
+		// The template already supplied a title. Its destination folder
+		// (often a year or month) is not evidence for a new one.
+		return stem[len(prefix):]
 	}
 	folder := ""
 	if dir := filepath.Dir(path); dir != "." && dir != "/" {

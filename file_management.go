@@ -35,6 +35,13 @@ func fileManagementSpec() *sdk.FileManagementSpec {
 				RenameWithMedia: true,
 			},
 			{
+				Kind:            "metadata",
+				MatchMode:       "stem-suffix",
+				Suffixes:        []string{".info"},
+				Extensions:      []string{"json"},
+				RenameWithMedia: true,
+			},
+			{
 				Kind:            "caption",
 				MatchMode:       "stem-exact",
 				Extensions:      []string{"srt", "vtt"},

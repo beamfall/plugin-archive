@@ -1,6 +1,7 @@
 package archive
 
 import (
+	"slices"
 	"strings"
 	"testing"
 
@@ -81,6 +82,41 @@ func TestFileManagementConformance(t *testing.T) {
 			WantMissingRequired: true,
 		},
 	})
+}
+
+func TestYTDLPCompanion(t *testing.T) {
+	for _, s := range Bundle().FileManagement.CompanionSidecars {
+		if s.Kind == "metadata" && s.MatchMode == "stem-suffix" && s.RenameWithMedia &&
+			slices.Contains(s.Suffixes, ".info") && slices.Contains(s.Extensions, "json") {
+			return
+		}
+	}
+	t.Fatalf("missing rename rule for yt-dlp companion %q", infoSidecarPath("hike.mp4"))
+}
+
+func TestChronologicalTitleRoundTrip(t *testing.T) {
+	var template string
+	for _, p := range Bundle().FileManagement.Presets {
+		if p.ID == "chronological" {
+			template = p.Template
+		}
+	}
+	tmpl, err := filetemplate.Parse(template)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, title := range []string{"009", "IMG 1234"} {
+		ctx := filetemplate.Context{
+			Title:       title,
+			Ext:         "mp4",
+			MediaFields: map[string]string{"capture-date": "2024-07-18"},
+		}
+		path := tmpl.Render(ctx).Path
+		got, ok := New().Parse(path, sdk.ParseProbe{})
+		if !ok || got.Title != title {
+			t.Errorf("Parse(%q) title = %q, want %q", path, got.Title, title)
+		}
+	}
 }
 
 func TestFileManagementRenameParseRenameIdempotent(t *testing.T) {
