@@ -15,6 +15,7 @@ func Bundle() sdk.Bundle {
 		SDKFloor:             "0.7.1",
 		SDKCeiling:           "0.7.1",
 		PlayerSpecs:          playerSpecs(),
+		FileManagement:       fileManagementSpec(),
 		DisplayName:          sdk.LocaleString{"en": "Archive", "fr": "Archives"},
 		MediaLabel:           sdk.LocaleString{"en": "Video", "fr": "Vidéo"},
 		MediaClasses:         []string{"video", "image"},
