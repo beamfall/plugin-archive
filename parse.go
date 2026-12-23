@@ -42,6 +42,7 @@ import (
 const (
 	PluginID        = "archive"
 	classHomeVideo  = "home-video"
+	classImage      = "image"
 	maxSidecarBytes = 1 << 20
 )
 
@@ -57,6 +58,9 @@ type sidecarMetadata struct {
 	CaptureDate string `json:"captureDate"`
 	CameraMake  string `json:"cameraMake"`
 	CameraModel string `json:"cameraModel"`
+	Uploader    string `json:"-"`
+	Extractor   string `json:"-"`
+	WebpageURL  string `json:"-"`
 }
 
 // Parse derives an Archive Media title and class from a sibling sidecar,
@@ -67,7 +71,11 @@ func (p *Parser) Parse(path string, probe sdk.ParseProbe) (sdk.ParsedMedia, bool
 	if title == "" {
 		return sdk.ParsedMedia{}, false
 	}
-	parsed := sdk.ParsedMedia{Title: title, Class: classHomeVideo}
+	class := classHomeVideo
+	if isImagePath(path) {
+		class = classImage
+	}
+	parsed := sdk.ParsedMedia{Title: title, Class: class}
 	if captured, ok := captureDate(path, probe, sidecar); ok {
 		parsed.Year = captured.Year()
 	}
@@ -82,7 +90,7 @@ func (p *Parser) ParseMediaFields(path string, probe sdk.ParseProbe) []sdk.Parse
 
 // parseMediaFields derives text-only field hints from an already-read sidecar.
 func parseMediaFields(path string, probe sdk.ParseProbe, sidecar sidecarMetadata) []sdk.ParsedTextField {
-	fields := make([]sdk.ParsedTextField, 0, 5)
+	fields := make([]sdk.ParsedTextField, 0, 8)
 	addField := func(name, text string) {
 		if trimmed := strings.TrimSpace(text); trimmed != "" {
 			fields = append(fields, sdk.ParsedTextField{Name: name, Text: trimmed})
@@ -94,6 +102,9 @@ func parseMediaFields(path string, probe sdk.ParseProbe, sidecar sidecarMetadata
 	addField("sidecar-summary", sidecar.Summary)
 	addField("camera-make", firstNonEmpty(sidecar.CameraMake, tagValue(probe.Tags, "make", "camera_make", "com.apple.quicktime.make")))
 	addField("camera-model", firstNonEmpty(sidecar.CameraModel, tagValue(probe.Tags, "model", "camera_model", "com.apple.quicktime.model")))
+	addField("uploader", sidecar.Uploader)
+	addField("extractor", sidecar.Extractor)
+	addField("webpage-url", sidecar.WebpageURL)
 	if len(fields) == 0 {
 		return nil
 	}
@@ -117,25 +128,59 @@ func (p *Parser) ParseTypedMediaFields(path string, probe sdk.ParseProbe) []sdk.
 	return fields
 }
 
-// readSidecar returns supported metadata from the sibling JSON sidecar.
+// readSidecar returns supported metadata from sibling .json and yt-dlp .info.json sidecars.
 func readSidecar(path string) sidecarMetadata {
-	var metadata sidecarMetadata
-	name := sidecarPath(path)
+	metadata := readArchiveSidecar(sidecarPath(path))
+	info := readInfoSidecar(infoSidecarPath(path))
+	metadata.Title = firstNonEmpty(metadata.Title, info.Title)
+	metadata.Summary = firstNonEmpty(metadata.Summary, info.Summary)
+	if _, ok := parseCaptureDate(metadata.CaptureDate); !ok && info.CaptureDate != "" {
+		metadata.CaptureDate = info.CaptureDate
+	}
+	metadata.Uploader = firstNonEmpty(metadata.Uploader, info.Uploader)
+	metadata.Extractor = firstNonEmpty(metadata.Extractor, info.Extractor)
+	metadata.WebpageURL = firstNonEmpty(metadata.WebpageURL, info.WebpageURL)
+	return metadata
+}
+
+// readSidecarRaw reads and JSON-decodes a regular sidecar file up to maxSidecarBytes.
+func readSidecarRaw(name string) ([]byte, map[string]json.RawMessage, bool) {
 	// Opening a FIFO for reading blocks until a writer appears, which would
-	// hang the scan on a "clip.json" that is not a regular file.
+	// hang the scan on a sidecar that is not a regular file.
 	if info, err := os.Stat(name); err != nil || !info.Mode().IsRegular() {
-		return metadata
+		return nil, nil, false
 	}
 	f, err := os.Open(name)
 	if err != nil {
 		// Intentional: a missing/unreadable sidecar is the common case (most
 		// media has no sidecar at all), not a fault. Callers fall back to
 		// path-derived title/date, so an empty metadata is the correct result.
-		return metadata
+		return nil, nil, false
 	}
 	defer func() { _ = f.Close() }()
 	b, err := io.ReadAll(io.LimitReader(f, maxSidecarBytes+1))
 	if err != nil || len(b) > maxSidecarBytes {
+		return nil, nil, false
+	}
+	var raw map[string]json.RawMessage
+	if json.Unmarshal(b, &raw) != nil {
+		return b, nil, false
+	}
+	return b, raw, true
+}
+
+func rawJSONString(raw map[string]json.RawMessage, key string) string {
+	var s string
+	if json.Unmarshal(raw[key], &s) != nil {
+		return ""
+	}
+	return s
+}
+
+func readArchiveSidecar(name string) sidecarMetadata {
+	var metadata sidecarMetadata
+	b, raw, ok := readSidecarRaw(name)
+	if len(b) == 0 {
 		return metadata
 	}
 	if err := json.Unmarshal(b, &metadata); err != nil {
@@ -146,8 +191,7 @@ func readSidecar(path string) sidecarMetadata {
 			return sidecarMetadata{}
 		}
 	}
-	var raw map[string]json.RawMessage
-	if json.Unmarshal(b, &raw) != nil {
+	if !ok {
 		// Intentional: the sidecar exists but is not valid JSON in either
 		// shape we understand. Treated as "no sidecar metadata" rather than
 		// a hard failure so one malformed sidecar can't break a scan.
@@ -161,25 +205,18 @@ func readSidecar(path string) sidecarMetadata {
 	// GPS coordinates and face-recognition metadata are intentionally never
 	// extracted from the sidecar, in any key shape.
 	//
-	// rawString reads only fields whose JSON value is itself a string; a
+	// rawJSONString reads only fields whose JSON value is itself a string; a
 	// field with an unexpected type (e.g. captureDate as a JSON number)
 	// fails to decode into a string and is skipped. This pass reads the legacy
 	// keys on every sidecar because the struct decode matches only canonical
 	// keys. Populated canonical text values win over their legacy fallbacks.
-	rawString := func(key string) string {
-		var s string
-		if json.Unmarshal(raw[key], &s) != nil {
-			return ""
-		}
-		return s
-	}
-	metadata.Title = firstNonEmpty(metadata.Title, rawString("title"))
-	metadata.Summary = firstNonEmpty(metadata.Summary, rawString("summary"))
+	metadata.Title = firstNonEmpty(metadata.Title, rawJSONString(raw, "title"))
+	metadata.Summary = firstNonEmpty(metadata.Summary, rawJSONString(raw, "summary"))
 	// A malformed date must not hide a valid alias in the same sidecar.
 	// Check validity here only when there are distinct values to choose from.
 	metadata.CaptureDate = strings.TrimSpace(metadata.CaptureDate)
 	for _, key := range []string{"captureDate", "capture_date", "capture-date", "date", "creation_time"} {
-		alias := strings.TrimSpace(rawString(key))
+		alias := strings.TrimSpace(rawJSONString(raw, key))
 		if alias == "" || alias == metadata.CaptureDate {
 			continue
 		}
@@ -188,30 +225,66 @@ func readSidecar(path string) sidecarMetadata {
 		}
 		metadata.CaptureDate = alias
 	}
-	metadata.CameraMake = firstNonEmpty(metadata.CameraMake, rawString("cameraMake"), rawString("camera_make"))
-	metadata.CameraModel = firstNonEmpty(metadata.CameraModel, rawString("cameraModel"), rawString("camera_model"))
+	metadata.CameraMake = firstNonEmpty(metadata.CameraMake, rawJSONString(raw, "cameraMake"), rawJSONString(raw, "camera_make"))
+	metadata.CameraModel = firstNonEmpty(metadata.CameraModel, rawJSONString(raw, "cameraModel"), rawJSONString(raw, "camera_model"))
 	return metadata
+}
+
+// readInfoSidecar reads yt-dlp .info.json metadata without relaxing .json
+// photo-export exclusions.
+func readInfoSidecar(name string) sidecarMetadata {
+	_, raw, ok := readSidecarRaw(name)
+	if !ok {
+		return sidecarMetadata{}
+	}
+	return sidecarMetadata{
+		Title:       strings.TrimSpace(rawJSONString(raw, "title")),
+		Summary:     strings.TrimSpace(rawJSONString(raw, "description")),
+		CaptureDate: strings.TrimSpace(rawJSONString(raw, "upload_date")),
+		Uploader:    firstNonEmpty(rawJSONString(raw, "uploader"), rawJSONString(raw, "channel")),
+		WebpageURL:  strings.TrimSpace(rawJSONString(raw, "webpage_url")),
+		Extractor:   strings.TrimSpace(rawJSONString(raw, "extractor")),
+	}
+}
+
+func siblingSidecarPath(path, suffix string) string {
+	path = filepath.Clean(path)
+	ext := filepath.Ext(path)
+	if ext == "" {
+		return path + suffix
+	}
+	return strings.TrimSuffix(path, ext) + suffix
 }
 
 // sidecarPath maps a media path to its cleaned sibling JSON sidecar path.
 func sidecarPath(path string) string {
-	path = filepath.Clean(path)
-	ext := filepath.Ext(path)
-	if ext == "" {
-		return path + ".json"
+	return siblingSidecarPath(path, ".json")
+}
+
+// infoSidecarPath maps a media path to its cleaned sibling yt-dlp .info.json sidecar path.
+func infoSidecarPath(path string) string {
+	return siblingSidecarPath(path, ".info.json")
+}
+
+func isImagePath(path string) bool {
+	switch strings.ToLower(filepath.Ext(filepath.Clean(path))) {
+	case ".jpg", ".jpeg", ".png", ".gif", ".webp", ".heic", ".heif", ".avif", ".tiff", ".tif", ".bmp", ".dng", ".cr2", ".nef", ".arw":
+		return true
+	default:
+		return false
 	}
-	return strings.TrimSuffix(path, ext) + ".json"
 }
 
 // cameraStem matches default camera and phone file stems (IMG_1234, DSC01234,
 // PXL_20240101_120000, MVI_0007). They say nothing about the video, so the
 // folder name titles such a file instead.
-var cameraStem = regexp.MustCompile(`(?i)^(img|mvi|dsc|dscn|pxl|vid|mov|gopr|gx|dji|mah|clip|mvi)[ _-]?\d[\w -]*$`)
+var cameraStem = regexp.MustCompile(`(?i)^(img|mvi|dsc|dscn|pxl|vid|mov|gopr|gx|dji|mah|clip)[ _-]?\d[\w -]*$`)
 
 // titleFromPath derives a title from the file stem. A camera-default stem is
 // titled by the parent folder alone; a stem with no letters ("009") is titled
 // "<folder> - <stem>" so a course folder of numbered lessons stays distinct.
 func titleFromPath(path string) string {
+	path = filepath.Clean(path)
 	stem := cleanName(strings.TrimSuffix(filepath.Base(path), filepath.Ext(path)))
 	folder := ""
 	if dir := filepath.Dir(path); dir != "." && dir != "/" {
@@ -237,6 +310,7 @@ func titleFromPath(path string) string {
 // to filter/browse by. Callers/hosts that index this field should treat it as
 // personal data, same as sidecar-title/sidecar-summary.
 func sourceFolder(path string) string {
+	path = filepath.Clean(path)
 	dir := filepath.Dir(path)
 	if dir == "." || dir == "/" {
 		return ""
@@ -278,6 +352,7 @@ var (
 	tzLayouts   = []string{time.RFC3339, "2006-01-02T15:04:05Z0700"}
 	noTZLayouts = []string{
 		"2006-01-02",
+		"20060102",
 		"2006:01:02 15:04:05",
 		"2006-01-02 15:04:05",
 		"2006-01-02T15:04:05",

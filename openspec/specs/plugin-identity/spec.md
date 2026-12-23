@@ -29,20 +29,32 @@ use the plugin ID `archive` (renamed from the legacy `familyarchive` ID in `v0.2
 
 ### Requirement: Media labels
 
-The bundle SHALL label its media "Video" for `en` and "Vidéo" for `fr`, SHALL give the
-`home-video` media class the same labels, and SHALL keep the class ID `home-video`.
+The bundle SHALL label its default media "Video" for `en` and "Vidéo" for `fr`, SHALL give the
+`home-video` media class the same labels, SHALL give the `image` media class the label "Photo"
+for `en` and `fr`, and SHALL classify image files as `image` while keeping `home-video` for
+video and other media files.
 
 #### Scenario: A host labels an item
 
 - **WHEN** a host reads the bundle's media label for the `en` locale
 - **THEN** it receives "Video"
 
-#### Scenario: A host labels a media class
+#### Scenario: A host labels the home-video media class
 
 - **WHEN** a host reads the label of the `home-video` class for the `fr` locale
 - **THEN** it receives "Vidéo"
 
-#### Scenario: Stored media keep their class
+#### Scenario: A host labels the image media class
 
-- **WHEN** the parser classifies a file
+- **WHEN** a host reads the label of the `image` class for the `en` or `fr` locale
+- **THEN** it receives "Photo"
+
+#### Scenario: Stored video media keep their class
+
+- **WHEN** the parser classifies a video or non-image file
 - **THEN** the class ID is `home-video`
+
+#### Scenario: Image files use the image class
+
+- **WHEN** the parser classifies an image file
+- **THEN** the class ID is `image`
