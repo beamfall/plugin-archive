@@ -141,3 +141,40 @@ func TestBundleSupportsPreviewClips(t *testing.T) {
 		t.Fatal("Bundle().SupportsPreviewClips = false, want true")
 	}
 }
+
+func TestBundleHomeRows(t *testing.T) {
+	b := Bundle()
+	if err := sdk.ValidateBundle(b); err != nil {
+		t.Fatalf("sdk.ValidateBundle(Bundle()) = %v, want nil", err)
+	}
+	if len(b.HomeRows) == 0 {
+		t.Fatal("Bundle().HomeRows is empty")
+	}
+	if len(b.HomeRows) > sdk.MaxHomeRows {
+		t.Fatalf("len(Bundle().HomeRows) = %d, want <= %d", len(b.HomeRows), sdk.MaxHomeRows)
+	}
+
+	suggested := 0
+	gotIDs := make([]string, 0, len(b.HomeRows))
+	for _, row := range b.HomeRows {
+		gotIDs = append(gotIDs, row.ID)
+		if !slices.Contains(sdk.HomeRowKinds(), row.Kind) {
+			t.Errorf("HomeRow %q Kind = %q, want one of %v", row.ID, row.Kind, sdk.HomeRowKinds())
+		}
+		for _, locale := range []string{"en", "fr"} {
+			if row.Title[locale] == "" {
+				t.Errorf("HomeRow %q missing Title[%q]", row.ID, locale)
+			}
+		}
+		if row.Suggested {
+			suggested++
+		}
+	}
+	if suggested != 2 || suggested > sdk.MaxSuggestedHomeRows {
+		t.Fatalf("suggested HomeRows = %d, want 2 (<= %d)", suggested, sdk.MaxSuggestedHomeRows)
+	}
+	wantIDs := []string{"recently-added", "events", "trips"}
+	if !slices.Equal(gotIDs, wantIDs) {
+		t.Fatalf("HomeRows IDs = %v, want %v", gotIDs, wantIDs)
+	}
+}

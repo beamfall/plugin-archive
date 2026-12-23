@@ -165,5 +165,36 @@ func Bundle() sdk.Bundle {
 				Title:       sdk.LocaleString{"en": "All Videos", "fr": "Toutes les vidéos"},
 				ArtworkSlot: "thumb", Source: sdk.SourceSpec{Kind: "all-items"}},
 		}}},
+		HomeRows: []sdk.HomeRowSpec{
+			{
+				SectionSpec: sdk.SectionSpec{
+					ID:          "recently-added",
+					Kind:        "shelf",
+					Title:       sdk.LocaleString{"en": "Recently Added", "fr": "Ajouts récents"},
+					ArtworkSlot: "thumb",
+					Source:      sdk.SourceSpec{Kind: "recently-added"},
+				},
+				Suggested: true,
+			},
+			{
+				SectionSpec: sdk.SectionSpec{
+					ID:          "events",
+					Kind:        "shelf",
+					Title:       sdk.LocaleString{"en": "Events", "fr": "Événements"},
+					ArtworkSlot: "poster",
+					Source:      sdk.SourceSpec{Kind: "entity-items", EntityKind: "event"},
+				},
+				Suggested: true,
+			},
+			{
+				SectionSpec: sdk.SectionSpec{
+					ID:          "trips",
+					Kind:        "shelf",
+					Title:       sdk.LocaleString{"en": "Trips", "fr": "Voyages"},
+					ArtworkSlot: "poster",
+					Source:      sdk.SourceSpec{Kind: "entity-items", EntityKind: "trip"},
+				},
+			},
+		},
 	}
 }
