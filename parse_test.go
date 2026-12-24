@@ -3,6 +3,7 @@ package archive
 import (
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -166,6 +167,49 @@ func TestParseClassifiesImages(t *testing.T) {
 		if got.Title != tc.wantTitle {
 			t.Errorf("Parse(%q).Title = %q, want %q", tc.path, got.Title, tc.wantTitle)
 		}
+	}
+}
+
+func TestTitleFromCameraTimestamp(t *testing.T) {
+	for path, want := range map[string]string{
+		"Holiday/2024-03-01 12.30.45.mov":   "Holiday",
+		"Holiday/2024-03-01 12-30-45.jpg":   "Holiday",
+		"Holiday/2024-03-01 12.30.45-1.jpg": "Holiday",
+		"2024-03-01 12.30.45.mov":           "2024-03-01 12 30 45",
+		// The rename template's form keeps its title, whatever it is.
+		"Holiday/2024-03-01 - 12 30 45.mov": "12 30 45",
+		"Holiday/2024-03-01 Picnic.mov":     "Picnic",
+		"Holiday/2024-03-01 99.99.99.mov":   "99 99 99",
+	} {
+		if got := titleFromPath(path); got != want {
+			t.Errorf("titleFromPath(%q) = %q, want %q", path, got, want)
+		}
+	}
+	got, ok := New().Parse("Holiday/2024-03-01 12.30.45.mov", sdk.ParseProbe{})
+	if !ok || got.Title != "Holiday" || got.Year != 2024 {
+		t.Errorf("Parse() = %+v, %v, want Title=Holiday Year=2024", got, ok)
+	}
+}
+
+func TestReadInfoSidecarSizeLimit(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		pad  int
+		want string
+	}{
+		{"over the plain sidecar limit", maxSidecarBytes, "Real title"},
+		{"over the info sidecar limit", maxInfoSidecarBytes, ""},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			name := filepath.Join(t.TempDir(), "clip.info.json")
+			body := `{"title":"Real title","automatic_captions":"` + strings.Repeat("x", tc.pad) + `"}`
+			if err := os.WriteFile(name, []byte(body), 0o600); err != nil {
+				t.Fatal(err)
+			}
+			if got := readInfoSidecar(name).Title; got != tc.want {
+				t.Errorf("Title = %q, want %q", got, tc.want)
+			}
+		})
 	}
 }
 

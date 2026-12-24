@@ -44,6 +44,9 @@ const (
 	classHomeVideo  = "home-video"
 	classImage      = "image"
 	maxSidecarBytes = 1 << 20
+	// A yt-dlp .info.json also holds every format, automatic caption track and
+	// optional comment, so it is often larger than a hand-written sidecar.
+	maxInfoSidecarBytes = 32 << 20
 )
 
 // Parser implements scan.FilenameParser plus typed and legacy Media field seams.
@@ -143,8 +146,8 @@ func readSidecar(path string) sidecarMetadata {
 	return metadata
 }
 
-// readSidecarRaw reads and JSON-decodes a regular sidecar file up to maxSidecarBytes.
-func readSidecarRaw(name string) ([]byte, map[string]json.RawMessage, bool) {
+// readSidecarRaw reads and JSON-decodes a regular sidecar file up to limit bytes.
+func readSidecarRaw(name string, limit int) ([]byte, map[string]json.RawMessage, bool) {
 	// Opening a FIFO for reading blocks until a writer appears, which would
 	// hang the scan on a sidecar that is not a regular file.
 	if info, err := os.Stat(name); err != nil || !info.Mode().IsRegular() {
@@ -158,8 +161,8 @@ func readSidecarRaw(name string) ([]byte, map[string]json.RawMessage, bool) {
 		return nil, nil, false
 	}
 	defer func() { _ = f.Close() }()
-	b, err := io.ReadAll(io.LimitReader(f, maxSidecarBytes+1))
-	if err != nil || len(b) > maxSidecarBytes {
+	b, err := io.ReadAll(io.LimitReader(f, int64(limit)+1))
+	if err != nil || len(b) > limit {
 		return nil, nil, false
 	}
 	var raw map[string]json.RawMessage
@@ -179,7 +182,7 @@ func rawJSONString(raw map[string]json.RawMessage, key string) string {
 
 func readArchiveSidecar(name string) sidecarMetadata {
 	var metadata sidecarMetadata
-	b, raw, ok := readSidecarRaw(name)
+	b, raw, ok := readSidecarRaw(name, maxSidecarBytes)
 	if len(b) == 0 {
 		return metadata
 	}
@@ -233,7 +236,7 @@ func readArchiveSidecar(name string) sidecarMetadata {
 // readInfoSidecar reads yt-dlp .info.json metadata without relaxing .json
 // photo-export exclusions.
 func readInfoSidecar(name string) sidecarMetadata {
-	_, raw, ok := readSidecarRaw(name)
+	_, raw, ok := readSidecarRaw(name, maxInfoSidecarBytes)
 	if !ok {
 		return sidecarMetadata{}
 	}
@@ -281,6 +284,10 @@ func isImagePath(path string) bool {
 var (
 	cameraStem           = regexp.MustCompile(`(?i)^(img|mvi|dsc|dscn|pxl|vid|mov|gopr|gx|dji|mah|clip)[ _-]?\d[\w -]*$`)
 	leadingISODatePrefix = regexp.MustCompile(`^\d{4}-\d{2}-\d{2}(?:\s+-\s+|\s+)`)
+	// cameraTimestampStem matches a cleaned stem that is only a date and time
+	// ("2024-03-01 12.30.45"), with an optional burst number. The rename
+	// template writes "date - title", so its files never match.
+	cameraTimestampStem = regexp.MustCompile(`^\d{4}-\d{2}-\d{2}\s+(?:[01]\d|2[0-3])[ -][0-5]\d[ -][0-5]\d(?:[ -]\d{1,3})?$`)
 )
 
 // datedStem recognizes a calendar date only when a title follows it.
@@ -298,13 +305,17 @@ func datedStem(path string) (string, time.Time) {
 // titleFromPath derives a title from the file stem. A leading ISO date prefix
 // ("2024-07-18 - Picnic" or "2024-07-18 Picnic") is stripped so organizing a
 // file with a date-prefixed template and re-scanning stays idempotent. A
-// camera-default stem is titled by the parent folder alone; a stem with no
+// camera-default or date-and-time stem is titled by the parent folder alone; a stem with no
 // letters ("009") is titled "<folder> - <stem>" so a course folder of numbered
 // lessons stays distinct.
 func titleFromPath(path string) string {
 	path = filepath.Clean(path)
 	stem, date := datedStem(path)
-	if !date.IsZero() {
+	fullStem := cleanName(strings.TrimSuffix(filepath.Base(path), filepath.Ext(path)))
+	timestamped := !date.IsZero() && cameraTimestampStem.MatchString(fullStem)
+	if timestamped {
+		stem = fullStem
+	} else if !date.IsZero() {
 		// The template already supplied a title. Its destination folder
 		// (often a year or month) is not evidence for a new one.
 		return stem
@@ -318,7 +329,7 @@ func titleFromPath(path string) string {
 		return folder
 	case folder == "":
 		return stem
-	case cameraStem.MatchString(stem):
+	case timestamped || cameraStem.MatchString(stem):
 		return folder
 	case !strings.ContainsFunc(stem, unicode.IsLetter):
 		return folder + " - " + stem
