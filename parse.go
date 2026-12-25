@@ -159,13 +159,15 @@ func readSidecarRaw(name string, limit int) ([]byte, map[string]json.RawMessage,
 	defer func() { _ = root.Close() }()
 	// Opening a FIFO for reading blocks until a writer appears, which would
 	// hang the scan on a sidecar that is not a regular file. Lstat refuses
-	// symlinks and special files before Open; SameFile confirms the opened
-	// descriptor is the same entry that was checked.
+	// symlinks and special files before Open; sidecarOpenFlags sets O_NONBLOCK
+	// and O_NOFOLLOW on Unix so a swap to a FIFO or symlink between Lstat and
+	// OpenFile cannot hang or escape; f.Stat and SameFile confirm the opened
+	// descriptor is the same regular file within limit.
 	info, err := root.Lstat(base)
 	if err != nil || !info.Mode().IsRegular() || info.Size() > int64(limit) {
 		return nil, nil, false
 	}
-	f, err := root.Open(base)
+	f, err := root.OpenFile(base, sidecarOpenFlags(), 0)
 	if err != nil {
 		// Intentional: a missing/unreadable sidecar is the common case (most
 		// media has no sidecar at all), not a fault. Callers fall back to
@@ -174,7 +176,7 @@ func readSidecarRaw(name string, limit int) ([]byte, map[string]json.RawMessage,
 	}
 	defer func() { _ = f.Close() }()
 	openedInfo, err := f.Stat()
-	if err != nil || !openedInfo.Mode().IsRegular() || !os.SameFile(info, openedInfo) {
+	if err != nil || !openedInfo.Mode().IsRegular() || openedInfo.Size() > int64(limit) || !os.SameFile(info, openedInfo) {
 		return nil, nil, false
 	}
 	b, err := io.ReadAll(io.LimitReader(f, int64(limit)+1))
