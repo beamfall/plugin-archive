@@ -118,6 +118,78 @@ func TestReadSidecarIgnoresOversizedFile(t *testing.T) {
 	}
 }
 
+func TestReadSidecarRejectsSymlinksAndNonRegularFiles(t *testing.T) {
+	for _, tc := range []struct {
+		name    string
+		sidecar string
+		target  string
+		inDir   bool
+	}{
+		{name: "symlink .json outside dir", sidecar: "clip.json", target: "outside.json"},
+		{name: "symlink .json inside dir", sidecar: "clip.json", target: "inside.json", inDir: true},
+		{name: "symlink .info.json outside dir", sidecar: "clip.info.json", target: "outside.json"},
+		{name: "symlink .info.json inside dir", sidecar: "clip.info.json", target: "inside.json", inDir: true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			parent := t.TempDir()
+			dir := filepath.Join(parent, "library")
+			if err := os.Mkdir(dir, 0o700); err != nil {
+				t.Fatal(err)
+			}
+			targetDir := parent
+			if tc.inDir {
+				targetDir = dir
+			}
+			target := filepath.Join(targetDir, tc.target)
+			if err := os.WriteFile(target, []byte(`{"title":"Secret"}`), 0o600); err != nil {
+				t.Fatal(err)
+			}
+			linkTarget := target
+			if tc.inDir {
+				linkTarget = tc.target
+			}
+			if err := os.Symlink(linkTarget, filepath.Join(dir, tc.sidecar)); err != nil {
+				t.Skipf("symlink: %v", err)
+			}
+			if got := readSidecar(filepath.Join(dir, "clip.mp4")); got != (sidecarMetadata{}) {
+				t.Fatalf("symlink sidecar %q metadata = %#v, want empty", tc.sidecar, got)
+			}
+		})
+	}
+
+	t.Run("directory sidecar is ignored", func(t *testing.T) {
+		dir := t.TempDir()
+		if err := os.Mkdir(filepath.Join(dir, "clip.json"), 0o700); err != nil {
+			t.Fatal(err)
+		}
+		if got := readSidecar(filepath.Join(dir, "clip.mp4")); got != (sidecarMetadata{}) {
+			t.Fatalf("directory sidecar metadata = %#v, want empty", got)
+		}
+	})
+
+	t.Run("non-local sidecar path is ignored", func(t *testing.T) {
+		for _, name := range []string{"", ".", "..", "/"} {
+			if _, _, ok := readSidecarRaw(name, maxSidecarBytes); ok {
+				t.Fatalf("readSidecarRaw(%q) succeeded, want false", name)
+			}
+		}
+	})
+
+	t.Run("regular sidecar inside symlinked folder is read", func(t *testing.T) {
+		realDir := t.TempDir()
+		if err := os.WriteFile(filepath.Join(realDir, "clip.json"), []byte(`{"title":"Vacation"}`), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		linkDir := filepath.Join(t.TempDir(), "library")
+		if err := os.Symlink(realDir, linkDir); err != nil {
+			t.Skipf("symlink: %v", err)
+		}
+		if got := readSidecar(filepath.Join(linkDir, "clip.mp4")); got.Title != "Vacation" {
+			t.Fatalf("regular sidecar in symlinked folder Title = %q, want %q", got.Title, "Vacation")
+		}
+	})
+}
+
 // TestPluginIDMatchesBundleID pins PluginID against Bundle().ID: core resolves this plugin's parser via PluginID and its
 // declarative bundle via Bundle().ID, keyed by the same name. A rename of
 // either without the other would silently break that name-keyed routing.
